@@ -34,8 +34,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - An empty `required_packages` falls back to the default dependencies, instead of generating a package with none
-- Generated files end with exactly one newline, so `check_pre_commit` no longer fails on a generated project's
-  first merge request
 - `test.py --modified-scripts` skips, and names, a script that is in the diff but absent from the working tree
 - Binary files are skipped when replacing placeholders
 
