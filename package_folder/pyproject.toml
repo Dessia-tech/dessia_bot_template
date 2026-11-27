@@ -18,7 +18,6 @@ dependencies = [
 test = [
     "pytest",
     "coverage>=7.0",
-    "tomli>=2.0",
 ]
 
 [tool.setuptools_scm]
