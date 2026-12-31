@@ -15,6 +15,9 @@ requires-python = "{{VERSION}}"
 test = [
     "pytest",
     "coverage>=7.0",
+    # test.py reads pyproject.toml. tomllib is in the standard library from 3.11 onwards; below
+    # that version it falls back to tomli, which has to come from somewhere.
+    'tomli ; python_version < "3.11"',
 ]
 
 [tool.setuptools_scm]

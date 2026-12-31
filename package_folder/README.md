@@ -40,8 +40,8 @@ List and briefly describe the key functionalities and capabilities of the projec
 ## AI Apps
 
 <!--
-Detail here the AI-Apps developed within this project.
-Provide a brief explanation of each app's purpose and functionality, ideally with screenshots or diagrams to illustrate their use. This section showcases the tangible outputs of the project and makes it easy for others to see the AI-apps in action.
+Detail here the AI Apps developed within this project.
+Provide a brief explanation of each app's purpose and functionality, ideally with screenshots or diagrams to illustrate their use. This section showcases the tangible outputs of the project and makes it easy for others to see the AI Apps in action.
 -->
 
 
@@ -58,7 +58,7 @@ MyPackage/
 │       ├── core.py
 │       └── data3d.py
 ├── scripts/                      # Directory for utility scripts related to the package
-├── workflows/                    # Directory for the different workflows used in the platform
+├── apps/                         # Directory for the project's AI Apps
 ├── tests/                        # Directory for unit tests
 ├── pyproject.toml                # Configuration file defining project metadata, dependencies, and tool-specific settings
 └── test.py                       # Test runner: unit tests, scripts, coverage, JUnit reports
@@ -101,7 +101,7 @@ Provide links to example scripts and applications. Include a reference to the co
 
 See the [Scripts folder](scripts/) for examples.
 
-AI-Apps are also available in the [App folder](apps/)
+AI Apps are also available in the [Apps folder](apps/)
 
 -->
 
