@@ -26,6 +26,21 @@ old_folder = f'../{parameters["project_package_name"]}/src/folder'
 new_folder = f'../{parameters["project_package_name"]}/src/' + parameters["package_name"]
 os.rename(old_folder, new_folder)
 
+# Install the pipeline the chosen platform reads, and drop the others. A GitHub workflow sitting in
+# a GitLab project is dead weight someone eventually tries to make work; an empty ci_platform leaves
+# the package with no pipeline at all, which is what a training package wants.
+ci_dir = os.path.join(new_package_dir, "ci")
+ci_files = {
+    "gitlab": ("gitlab-ci.yml", ".gitlab-ci.yml"),
+    "github": ("github-workflow.yml", os.path.join(".github", "workflows", "ci.yml")),
+}
+if parameters["ci_platform"]:
+    source, destination = ci_files[parameters["ci_platform"]]
+    destination = os.path.join(new_package_dir, destination)
+    os.makedirs(os.path.dirname(destination), exist_ok=True)
+    shutil.move(os.path.join(ci_dir, source), destination)
+shutil.rmtree(ci_dir)
+
 # %% Updates the files
 
 
@@ -43,16 +58,19 @@ def replace_placeholders(_file_path: str, _placeholders: dict) -> None:
         file.write(content)
 
 
-# Derive ruff's target-version from the required python version (">=3.12" -> "py312")
+# Derive from the required python version both ruff's target-version (">=3.12" -> "py312") and the
+# interpreter the pipeline runs on (">=3.12" -> "3.12"), so the CI never tests a version the package
+# does not claim to support.
 python_version_match = re.search(r"(\d+)\.(\d+)", parameters["python_version"])
 if python_version_match:
-    ruff_target_version = f"py{python_version_match.group(1)}{python_version_match.group(2)}"
+    ci_python_version = f"{python_version_match.group(1)}.{python_version_match.group(2)}"
 else:
-    ruff_target_version = "py312"
+    ci_python_version = "3.12"
     print(
         f"WARNING: could not parse python_version '{parameters['python_version']}', "
-        f"falling back to ruff target-version '{ruff_target_version}'."
+        f"falling back to Python '{ci_python_version}' for ruff and the pipeline."
     )
+ruff_target_version = "py" + ci_python_version.replace(".", "")
 
 
 # Format required_packages as a TOML array for pyproject.toml
@@ -84,6 +102,7 @@ placeholders = {
     "{{AUTHORS_TOML}}": toml_authors,
     "{{VERSION}}": parameters["python_version"],
     "{{RUFF_TARGET_VERSION}}": ruff_target_version,
+    "{{CI_PYTHON_VERSION}}": ci_python_version,
     "{{DATE}}": date.today().strftime("%d/%m/%Y") + " (Initialization)",
     "{{REQUIRED_PACKAGES_TOML}}": toml_packages,
 }

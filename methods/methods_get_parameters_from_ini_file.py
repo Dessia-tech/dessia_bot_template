@@ -4,6 +4,7 @@ import configparser
 
 from .methods_check_inputs import (
     check_pypi_package_name,
+    validate_ci_platform,
     validate_email,
     validate_package_name,
     validate_python_version,
@@ -66,6 +67,12 @@ def get_parameters_from_ini_file(ini_file: str) -> dict:
     contact = parameters["email"]
     if contact:
         validate_email(contact)
+
+    # %% CI platform
+
+    ci_platform = parameters["ci_platform"]
+    if ci_platform:
+        validate_ci_platform(ci_platform)
 
     # %% Required packages
 

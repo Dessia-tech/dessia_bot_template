@@ -1,0 +1,90 @@
+# CI pipeline for {{PROJECT_NAME}}
+#
+# Four steps worth having: the changelog is updated, the hooks pass, the package builds, the
+# tests pass. Treat this as a starting point and adapt it to your infrastructure.
+
+workflow:
+  rules:
+    # Avoid running a merge request pipeline and a branch pipeline for the same push.
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+stages:
+  - verify
+  - check
+  - build
+  - test
+
+default:
+  image: python:{{CI_PYTHON_VERSION}}-bookworm
+
+verify_changelog:
+  stage: verify
+  variables:
+    GIT_DEPTH: 0
+  script:
+    # Three dots: the comparison starts where this branch left the target branch, so whatever the
+    # target received meanwhile is not this merge request's doing. Two dots would blame the author
+    # for an entry someone else wrote, or let them through without one. A git failure is reported
+    # as one -- telling an author to update a file they already updated sends them looking in the
+    # wrong place.
+    - |
+      target=$CI_MERGE_REQUEST_TARGET_BRANCH_NAME
+      git fetch --quiet origin "$target" || {
+        echo "fetching $target failed, so the changelog was not checked."
+        exit 1
+      }
+      changed=$(git diff --name-only "FETCH_HEAD...HEAD" -- CHANGELOG.md) || {
+        echo "git diff against $target failed, so the changelog was not checked."
+        exit 1
+      }
+      if [ -n "$changed" ]; then
+        echo "CHANGELOG.md has been updated"
+      else
+        echo "CHANGELOG.md has not been updated. Update it for the merge request to be accepted."
+        exit 1
+      fi
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+check_pre_commit:
+  stage: check
+  script:
+    - pip install pre-commit
+    - pre-commit run -a --show-diff-on-failure
+
+build_wheel:
+  stage: build
+  variables:
+    # setuptools_scm derives the version from the tags, which a shallow clone does not fetch.
+    GIT_DEPTH: 0
+  script:
+    - pip install build
+    - python -m build
+  artifacts:
+    paths:
+      - dist/*
+    expire_in: 1 week
+
+tests:
+  stage: test
+  before_script:
+    # Compiled wheels in this package's dependencies link against libGL. Drop it if yours do not.
+    - apt-get update && apt-get install -y --no-install-recommends libgl1
+    # setuptools_scm reads the version from the tags, which a shallow clone does not fetch.
+    - git fetch --tags --force
+  script:
+    - pip install --upgrade pip
+    - pip install -e . --group test
+    - python test.py
+  coverage: '/^TOTAL\s+\d+\s+\d+\s+(\d+(?:\.\d+)?)%/'
+  artifacts:
+    # always: a failing run must still upload its report, or the merge request widget stays empty.
+    when: always
+    reports:
+      junit:
+        - report.xml
+        - scripts-report.xml

@@ -37,6 +37,14 @@ def validate_python_version(version: str) -> None:
         raise ValueError(f"Invalid Python version '{version}'. Example of a valid version: >=3.8.")
 
 
+def validate_ci_platform(platform: str) -> None:
+    """Validate the CI platform."""
+    if platform not in {"gitlab", "github"}:
+        raise ValueError(
+            f"Invalid ci_platform '{platform}'. Use 'gitlab', 'github', or leave it empty for no pipeline."
+        )
+
+
 def validate_required_packages(packages: str) -> None:
     """Validate the format of required packages and versions."""
     if packages:
