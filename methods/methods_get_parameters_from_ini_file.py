@@ -4,7 +4,7 @@ import configparser
 
 from .methods_check_inputs import (
     check_pypi_package_name,
-    transform_url,
+    validate_ci_platform,
     validate_email,
     validate_package_name,
     validate_python_version,
@@ -31,6 +31,20 @@ def get_parameters_from_ini_file(ini_file: str) -> dict:
     """Get the parameters from an ini file."""
     parameters = read_config_to_dict(ini_file)
 
+    # A key the file does not carry at all behaves like one left empty. People delete a line as
+    # readily as they blank it, and an .ini written before a key existed has to keep working.
+    for key in (
+        "package_name",
+        "short_description",
+        "long_description",
+        "python_version",
+        "author",
+        "email",
+        "ci_platform",
+        "required_packages",
+    ):
+        parameters.setdefault(key, "")
+
     # %% Package name
 
     package_name = parameters["package_name"]
@@ -39,13 +53,6 @@ def get_parameters_from_ini_file(ini_file: str) -> dict:
 
     project_package_name = "".join(x.title() for x in package_name.split("_"))
     parameters["project_package_name"] = project_package_name
-
-    # %% Package URL
-
-    package_url = parameters["package_url"]
-    if package_url:
-        # validate_url(package_url)
-        parameters["package_url"] = transform_url(package_url)
 
     # %% Short description
 
@@ -63,22 +70,23 @@ def get_parameters_from_ini_file(ini_file: str) -> dict:
 
     version = parameters["python_version"]
     if not version:
-        parameters["python_version"] = ">=3.9"
+        parameters["python_version"] = ">=3.12"
     else:
         validate_python_version(version)
 
-    # %% Author
+    # %% Author and e-mail
 
-    if not parameters["author"]:
-        parameters["author"] = "Operations-Team"
-
-    # %% E-mail
-
+    # Both are left as given, empty included: the generated pyproject then carries a name alone, or no
+    # authors key at all, rather than a Dessia identity the author never chose.
     contact = parameters["email"]
-    if not contact:
-        parameters["email"] = "support@dessia.io"
-    else:
+    if contact:
         validate_email(contact)
+
+    # %% CI platform
+
+    ci_platform = parameters["ci_platform"]
+    if ci_platform:
+        validate_ci_platform(ci_platform)
 
     # %% Required packages
 

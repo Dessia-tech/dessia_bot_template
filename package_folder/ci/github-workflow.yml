@@ -1,0 +1,101 @@
+# CI pipeline for {{PROJECT_NAME}}
+#
+# Four steps worth having: the changelog is updated, the hooks pass, the package builds, the
+# tests pass. Treat this as a starting point and adapt it to your infrastructure.
+
+name: CI
+
+permissions:
+  contents: read
+
+# The actions below are pinned to major tags, which the action's own repository can move. Pinning
+# each to a full commit SHA, with the version in a trailing comment, is the stricter practice.
+
+on:
+  push:
+    branches: [master, main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  verify-changelog:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check that CHANGELOG.md was updated
+        # Through the environment: a ${{ }} expansion is pasted into the script before it runs.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        # Three dots: the comparison starts where this branch left the base branch, so whatever
+        # the base received meanwhile is not this pull request's doing. Two dots would blame the
+        # author for an entry someone else wrote, or let them through without one. A git failure
+        # is reported as one -- telling an author to update a file they already updated sends
+        # them looking in the wrong place.
+        run: |
+          git fetch --quiet origin "$BASE_REF" || {
+            echo "fetching $BASE_REF failed, so the changelog was not checked."
+            exit 1
+          }
+          changed=$(git diff --name-only "FETCH_HEAD...HEAD" -- CHANGELOG.md) || {
+            echo "git diff against $BASE_REF failed, so the changelog was not checked."
+            exit 1
+          }
+          if [ -n "$changed" ]; then
+            echo "CHANGELOG.md has been updated"
+          else
+            echo "CHANGELOG.md has not been updated. Update it for the pull request to be accepted."
+            exit 1
+          fi
+
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "{{CI_PYTHON_VERSION}}"
+      - run: pip install pre-commit
+      - run: pre-commit run -a --show-diff-on-failure
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # setuptools_scm reads the version from the tags, which a shallow clone omits.
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "{{CI_PYTHON_VERSION}}"
+      # Compiled wheels in this package's dependencies link against libGL. Drop it if yours do not.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1
+      - run: pip install --upgrade pip
+      - run: pip install -e . --group test
+      - run: python test.py
+      - uses: actions/upload-artifact@v4
+        # always: a failing run must still upload its report.
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            report.xml
+            scripts-report.xml
+
+  build-wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "{{CI_PYTHON_VERSION}}"
+      - run: pip install build
+      - run: python -m build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distributions
+          path: dist/

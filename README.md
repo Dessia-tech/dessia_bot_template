@@ -35,7 +35,7 @@ This template simplifies the process of starting a new Python project, allowing 
    - **`uv` Package Manager Support:**
     The generated package declares the `required-environments` the SDK wheels need, so `uv` resolves for Linux and Windows regardless of the machine it runs on.
 
-    The resolution policy itself is deliberately kept out of the generated `pyproject.toml`, so the package stays usable by someone without access to the private registry: the package indexes, `prerelease` handling and the `exclude-newer` supply chain protection -- together with the exemptions that keep the internal SDK packages installable the day they are released -- come from the CI (`UV_DEFAULT_INDEX`/`UV_INDEX` and `.uv_setup` in the `ci-templates` `common.yml`), and locally from the developer's own `uv` configuration (`~/.config/uv/uv.toml`, or `%APPDATA%\uv` on Windows). That configuration is part of setting up a development machine, next to the GitLab token.
+    The resolution policy itself is deliberately kept out of the generated `pyproject.toml`, so the package stays usable by anyone holding the SDK wheels: where the packages are fetched from is the project's own setting, locally through the developer's `uv` or `pip` configuration, and in CI through whatever its jobs are given.
 
    - **Dependency Groups (PEP 735):**
     Development and test dependencies are managed via `[dependency-groups]`, natively supported by `uv`.
@@ -54,8 +54,10 @@ This template simplifies the process of starting a new Python project, allowing 
    - **Error Handling and Validation:**
     Built-in checks validate your input data, such as checking for valid package names, correctly formatted email addresses, and non-conflicting dependencies.
 
-   - **CI/CD with `dessia/sdk/ci-templates`:**
-    The generated `.gitlab-ci.yml` uses shared CI templates for changelog verification, pre-commit checks, test execution, and wheel distribution — keeping pipeline configuration minimal and consistent across projects.
+   - **Self-contained CI/CD, GitLab or GitHub:**
+    `ci_platform` decides which pipeline the generated package carries: a `.gitlab-ci.yml`, a `.github/workflows/ci.yml`, or none at all. Both show the four steps worth having: the changelog is updated, pre-commit passes, the package builds, and the tests pass with coverage and JUnit reports. The build comes before the tests so that it still runs on a package whose dependencies are not reachable yet.
+
+    The pipeline runs on the interpreter `python_version` asks for, so a package declaring `>=3.13` is not silently tested on 3.12.
 
    - **Built-in Documentation Support:**
     Automatically generates a basic `README.md` file based on your inputs, providing a starting point for your project documentation.
@@ -97,11 +99,11 @@ Open the file `template_inputs.ini`, and fill in the following fields:
    - **package_name**: This is the unique name of your Python package. It should be all lowercase and use underscores to separate words (e.g., my_package).
    - **short_description**: A concise summary of what your package does. This will appear in package listings and should be clear and to the point. Aim for one sentence.
    - **long_description**: A more detailed description of your package. This can be a few paragraphs long and should explain the package's features, use cases, and any important details. This will typically be included in the README.md file which can be updated after.
-   - **required_packages**: A list of other Python packages that your package depends on. These dependencies will be automatically installed when your package is installed. List each package separated by a comma.
+   - **required_packages**: A list of other Python packages that your package depends on. These dependencies will be automatically installed when your package is installed. List each package separated by a comma, or one per line when a requirement carries a comma of its own (`numpy>=1.0,<2`). Extras, upper bounds and environment markers are accepted.
    - **python_version**: The minimum version of Python that your package is compatible with. Specify the version in the format >= followed by the version number.
-   - **author**: The name of the person or team responsible for maintaining the package. This should be the operations-team that will handle updates, support, and maintenance of the package.
-   - **email**: The contact email of the person or team responsible of the package. This email should be monitored for any support requests, questions, or issues related to the package.
-   - **package_url**: This URL where the package's source code will be created. Typically, this will be the URL of the repository hosting the package (e.g., a GitLab, GitHub repository) - Optional. Like: gitlab.com/Organisation
+   - **author**: The name of the person or team responsible for maintaining the package - Optional. Left empty, the generated package declares no author.
+   - **ci_platform**: The platform the package will be hosted on: `gitlab`, `github`, or empty for no pipeline at all - Optional.
+   - **email**: The contact address of the person or team responsible for the package, monitored for support requests, questions and issues - Optional. Left empty, the generated package declares the author's name alone.
 
 
 **Example:**
@@ -114,9 +116,9 @@ Open the file `template_inputs.ini`, and fill in the following fields:
 | long_description | This package provides awesome features for awesome people.                      |
 | required_packages| dessia_common>=1.0.11, volmdlr>=0.22.5, plot_data>=0.27.8                        |
 | python_version   | >=3.12                                                                          |
-| author           | Operations-Team                                                                 |
-| email            | support@dessia.io                                                               |
-| package_url      | gitlab.com/Organisation/ClientFolder                                            |
+| author           | My Team                                                                         |
+| email            | contact@my-team.example                                                         |
+| ci_platform      | gitlab                                                                          |
 ```
 
 2. **Run the Script**
@@ -130,7 +132,7 @@ python3 create_package.py
 The script will:
 
    - Create a new directory for your package.
-   - Populate it with the necessary files (e.g., `pyproject.toml`, `README.md`, `.gitlab-ci.yml`, etc.).
+   - Populate it with the necessary files (e.g., `pyproject.toml`, `README.md`, the CI configuration, etc.).
    - Format your dependencies as a proper TOML array in `pyproject.toml`.
 
 3. **After Generation**
@@ -157,6 +159,8 @@ MyPackage/
 ├── scripts/                      # Directory for utility scripts related to the package
 │   ├── script_1.py               # Utility script 1
 │   └── script_2.py               # Utility script 2
+├── apps/                         # Directory for the project's AI Apps
+│   └── app_1.py                  # AI App 1
 ├── tests/                        # Directory for unit tests
 │   ├── __init__.py               # Initialize test package
 │   └── test_example.py           # Example test file
@@ -164,10 +168,8 @@ MyPackage/
 ├── README.md                     # Main documentation file
 ├── pyproject.toml                # Single source of truth: metadata, dependencies, tools, uv config
 ├── test.py                       # Test runner: unit tests, scripts, coverage, JUnit reports
-├── .gitlab/                      # GitLab configuration files and templates
-│   ├── issue_templates/          # Template for submitting issues
-│   └── merge_request_templates/  # Template for merge requests
-├── .gitlab-ci.yml                # GitLab CI/CD pipeline configuration (uses ci-templates)
+├── .gitlab-ci.yml                # CI pipeline, when ci_platform is gitlab
+├── .github/workflows/ci.yml      # CI pipeline, when ci_platform is github
 ├── .gitignore                    # Git ignore rules
 └── .pre-commit-config.yaml       # Pre-commit hooks configuration
 ```
@@ -175,8 +177,8 @@ MyPackage/
 
 ## Troubleshooting
 
-   - Git Push Failures:
-     Ensure you have push access to the remote repository. If you encounter authentication issues, check your Git credentials and SSH keys.
+   - Git Repository Not Initialized:
+     The script commits the generated files locally. If `git` is missing, or `user.name` and `user.email` are not set, it says so and leaves the files in place for you to commit yourself.
 
    - Package Name Conflicts:
      Be sure that the chosen package name does not already exist in your organization or on PyPI. So, consider choosing a different name to avoid conflicts.
@@ -187,4 +189,4 @@ MyPackage/
 
 ## Contact
 
-For any questions or issues, please contact the Operations-Team.
+For any questions or issues, please open an issue on this repository.

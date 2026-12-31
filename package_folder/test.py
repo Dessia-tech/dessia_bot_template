@@ -45,6 +45,11 @@ PROJECT_ROOT = Path(__file__).parent.resolve()
 COVERAGE_FILE = str(PROJECT_ROOT / ".coverage")
 UNITTEST_REPORT_FILE = str(PROJECT_ROOT / "report.xml")
 SCRIPTS_REPORT_FILE = str(PROJECT_ROOT / "scripts-report.xml")
+# Through the running interpreter, not the name on the PATH: "coverage" there may belong to
+# another Python. Launching test.py with a virtual environment's interpreter without
+# activating it is ordinary -- an IDE does it -- and the tests would then run, and pass,
+# under the wrong version.
+COVERAGE = [sys.executable, "-m", "coverage"]
 STDERR_TAIL_LINES = 50
 INVALID_XML_CHARS = re.compile(r"[^\x09\x0A\x0D\x20-\uD7FF\uE000-\uFFFD]")
 
@@ -61,7 +66,7 @@ def run_unittests(with_coverage: bool) -> int:
     print("\n> RUNNING UNIT TESTS")
     junit_option = f"--junitxml={UNITTEST_REPORT_FILE}"
     if with_coverage:
-        cmd = ["coverage", "run", f"--data-file={COVERAGE_FILE}", "-m", "pytest", junit_option]
+        cmd = [*COVERAGE, "run", f"--data-file={COVERAGE_FILE}", "-m", "pytest", junit_option]
     else:
         cmd = [sys.executable, "-m", "pytest", junit_option]
     result = subprocess.run(cmd, check=False)
@@ -240,10 +245,10 @@ def run_modified_scripts(
 def check_coverage(config: dict[str, Any]) -> int:
     """Generate coverage reports and check thresholds."""
     print("\n> CHECKING COVERAGE")
-    subprocess.run(["coverage", "report", f"--data-file={COVERAGE_FILE}", "-m"], check=False)
-    subprocess.run(["coverage", "html", f"--data-file={COVERAGE_FILE}", "-d", "htmlcov", "-q"], check=False)
-    subprocess.run(["coverage", "xml", f"--data-file={COVERAGE_FILE}", "-o", "coverage.xml", "-q"], check=False)
-    result = subprocess.run(["coverage", "json", f"--data-file={COVERAGE_FILE}"], check=False)
+    subprocess.run([*COVERAGE, "report", f"--data-file={COVERAGE_FILE}", "-m"], check=False)
+    subprocess.run([*COVERAGE, "html", f"--data-file={COVERAGE_FILE}", "-d", "htmlcov", "-q"], check=False)
+    subprocess.run([*COVERAGE, "xml", f"--data-file={COVERAGE_FILE}", "-o", "coverage.xml", "-q"], check=False)
+    result = subprocess.run([*COVERAGE, "json", f"--data-file={COVERAGE_FILE}"], check=False)
     if result.returncode != 0:
         print("ERROR: No coverage data collected (tests may have failed).")
         return 1
@@ -252,6 +257,15 @@ def check_coverage(config: dict[str, Any]) -> int:
         report = json.load(file)
 
     returncode = 0
+
+    # An empty measurement reports 100%, which is worse than reporting nothing: the thresholds
+    # below pass, the CI widget publishes the figure, and no one looks again until real code is
+    # finally executed and the module threshold fires without warning.
+    if not report["totals"]["num_statements"]:
+        print("WARNING: coverage measured no statements, so the 100% above means nothing.")
+        print("         The tests import nothing from the package yet.")
+        return returncode
+
     global_coverage = report["totals"]["percent_covered"]
 
     threshold = config.get("min_global_coverage", 0)
