@@ -8,10 +8,7 @@ dynamic = ["version"]
 description = "{{SHORT_DESCRIPTION}}"
 readme = "README.md"
 requires-python = "{{VERSION}}"
-authors = [
-    {name = "{{AUTHOR}}", email = "{{CONTACT}}"},
-]
-dependencies = [
+{{AUTHORS_TOML}}dependencies = [
 {{REQUIRED_PACKAGES_TOML}}]
 
 [dependency-groups]

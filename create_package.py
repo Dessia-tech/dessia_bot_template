@@ -63,14 +63,25 @@ if packages_str and packages_str.strip():
 else:
     toml_packages = ""
 
+# Format the authors as a TOML table. An author without an address yields a name alone, and no author at
+# all yields no key: an empty email would publish metadata reading "Name <>".
+if parameters["author"]:
+    author = parameters["author"]
+    if parameters["email"]:
+        author_entry = f'    {{name = "{author}", email = "{parameters["email"]}"}},'
+    else:
+        author_entry = f'    {{name = "{author}"}},'
+    toml_authors = f"authors = [\n{author_entry}\n]\n"
+else:
+    toml_authors = ""
+
 # Dictionary of placeholders to replace
 placeholders = {
     "{{PACKAGE_NAME}}": parameters["package_name"],
     "{{PROJECT_NAME}}": parameters["project_package_name"],
     "{{LONG_DESCRIPTION}}": parameters["long_description"],
     "{{SHORT_DESCRIPTION}}": parameters["short_description"],
-    "{{AUTHOR}}": parameters["author"],
-    "{{CONTACT}}": parameters["email"],
+    "{{AUTHORS_TOML}}": toml_authors,
     "{{VERSION}}": parameters["python_version"],
     "{{RUFF_TARGET_VERSION}}": ruff_target_version,
     "{{DATE}}": date.today().strftime("%d/%m/%Y") + " (Initialization)",
@@ -88,35 +99,12 @@ print(f"\nThe package '{parameters['package_name']}' has been successfully gener
 
 # %% Git Repository
 
-# Initialize a new Git repository
+# The package is generated locally and committed locally. Where it is then pushed, and under which
+# account, is the project's own business.
 os.chdir(new_package_dir)  # Change directory to the new package directory
 subprocess.run(["git", "init"], check=True)  # Initialize a new git repository
 subprocess.run(["git", "add", "."], check=True)  # Add all files to staging
 subprocess.run(["git", "commit", "-m", "Initial commit"], check=True)  # Commit the changes
+subprocess.run(["git", "branch", "-M", "master"], check=True)  # Rename the default branch
 
-# Rename the default branch to 'master'
-subprocess.run(["git", "branch", "-M", "master"], check=True)
-
-if parameters["package_url"]:
-    try:
-        # Set up the remote repository
-        remote_url = f"git@{parameters['package_url']}/{parameters['project_package_name']}.git"
-        subprocess.run(["git", "remote", "add", "origin", remote_url], check=True)
-
-        # Push to the remote repository
-        subprocess.run(["git", "push", "-u", "origin", "master"], check=True)
-
-        print(f"\nA new Git repository has been initialized in {new_package_dir}.")
-
-    except:
-        print("\nAn error occurred")
-        print("Please check your GitLab access and permissions.")
-
-        if not ("gitlab" in parameters["package_url"].lower() or "github" in parameters["package_url"].lower()):
-            print(
-                "\nAre you sure about your 'Package URL' ? It seems that is not a Git URL\n"
-                + "If you do not need to use Git, leave an empty cell."
-            )
-
-else:
-    print(f"\nA new local Git repository has been initialized in {new_package_dir}.")
+print(f"\nA new local Git repository has been initialized in {new_package_dir}.")

@@ -4,7 +4,6 @@ import configparser
 
 from .methods_check_inputs import (
     check_pypi_package_name,
-    transform_url,
     validate_email,
     validate_package_name,
     validate_python_version,
@@ -40,13 +39,6 @@ def get_parameters_from_ini_file(ini_file: str) -> dict:
     project_package_name = "".join(x.title() for x in package_name.split("_"))
     parameters["project_package_name"] = project_package_name
 
-    # %% Package URL
-
-    package_url = parameters["package_url"]
-    if package_url:
-        # validate_url(package_url)
-        parameters["package_url"] = transform_url(package_url)
-
     # %% Short description
 
     if not parameters["short_description"]:
@@ -67,17 +59,12 @@ def get_parameters_from_ini_file(ini_file: str) -> dict:
     else:
         validate_python_version(version)
 
-    # %% Author
+    # %% Author and e-mail
 
-    if not parameters["author"]:
-        parameters["author"] = "Operations-Team"
-
-    # %% E-mail
-
+    # Both are left as given, empty included: the generated pyproject then carries a name alone, or no
+    # authors key at all, rather than a Dessia identity the author never chose.
     contact = parameters["email"]
-    if not contact:
-        parameters["email"] = "support@dessia.io"
-    else:
+    if contact:
         validate_email(contact)
 
     # %% Required packages
